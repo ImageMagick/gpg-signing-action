@@ -30,7 +30,7 @@ jobs:
       - name: Sign files
         uses: ./
         with:
-          key: ${{ secrets.GPG_PRIVATE_KEY }}
+          key: ${{ secrets.GPG_KEY }}
           passphrase: ${{ secrets.GPG_PASSPHRASE }}
           files: |
             ${{ github.workspace }}/files-to-sign/test.txt

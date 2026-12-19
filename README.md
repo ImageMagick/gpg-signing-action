@@ -14,7 +14,7 @@ steps:
   - name: Sign files
     uses: ImageMagick/gpg-signing-action@main
     with:
-      key: ${{ secrets.GPG_PRIVATE_KEY }}
+      key: ${{ secrets.GPG_KEY }}
       passphrase: ${{ secrets.GPG_PASSPHRASE }}
       files: |
         ImageMagick-7.1.2-3.tar.gz
