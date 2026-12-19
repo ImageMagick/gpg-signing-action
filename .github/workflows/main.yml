@@ -1,0 +1,43 @@
+on:
+  workflow_dispatch:
+  push:
+    branches:
+    - main
+
+permissions:
+  contents: read
+
+name: Main
+jobs:
+  test-signing:
+    name: Test GPG-signing action
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 #v7.0.0
+        with:
+          persist-credentials: false
+
+      - name: Prepare file to sign
+        shell: bash
+        run: |
+          mkdir files-to-sign
+          echo "GPG signing test" > files-to-sign/test.txt
+
+      - name: Sign files
+        uses: ./
+        with:
+          key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+          files: |
+            ${{ github.workspace }}/files-to-sign/test.txt
+
+      - name: Check signature
+        shell: bash
+        run: |
+          test -f files-to-sign/test.txt.asc
+          gpg --batch --list-packets files-to-sign/test.txt.asc \
+            | grep -q "signature packet"
