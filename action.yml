@@ -1,0 +1,52 @@
+name: GPG Signing
+description: Create and verify armored detached GPG signatures
+inputs:
+  key:
+    description: Armored GPG private key
+    required: true
+  passphrase:
+    description: Passphrase for the GPG private key
+    required: true
+  files:
+    description: Files to sign, one path per line
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Sign files
+      shell: bash
+      env:
+        GPG_KEY: ${{ inputs.key }}
+        GPG_PASSPHRASE: ${{ inputs.passphrase }}
+        FILES: ${{ inputs.files }}
+      run: |
+        export GNUPGHOME
+        GNUPGHOME=$(mktemp -d)
+        trap 'gpgconf --kill gpg-agent || true; rm -rf "$GNUPGHOME"' EXIT
+
+        printf '%s' "$GPG_KEY" | gpg --batch --import
+        unset GPG_KEY
+
+        fingerprint=$(gpg --batch --list-secret-keys --with-colons \
+          | awk -F: '$1 == "fpr" && !fingerprint { fingerprint = $10 } END { print fingerprint }')
+        if [[ -z "$fingerprint" ]]; then
+          echo "No GPG secret key found" >&2
+          exit 1
+        fi
+
+        signed=false
+        while IFS= read -r file || [[ -n "$file" ]]; do
+          [[ -z "$file" ]] && continue
+          printf '%s\n' "$GPG_PASSPHRASE" \
+            | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+                --local-user "$fingerprint" --armor --detach-sign -- "$file"
+          gpg --batch --verify -- "$file.asc" "$file"
+          signed=true
+        done <<< "$FILES"
+        unset GPG_PASSPHRASE
+
+        if [[ "$signed" != true ]]; then
+          echo "No files provided for signing" >&2
+          exit 1
+        fi
